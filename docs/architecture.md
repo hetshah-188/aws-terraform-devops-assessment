@@ -1,16 +1,15 @@
-
 # AWS DevOps Assessment — Architecture
 
 ## Overview
 
-The infrastructure is provisioned using Terraform in AWS Mumbai (`ap-south-1`).
+This diagram describes the AWS infrastructure deployed with Terraform in the Mumbai region (`ap-south-1`) for the October 2026 assessment. The hosted demo was taken offline after verification to avoid recurring AWS charges. It is not a currently running application.
 
 ## Architecture Diagram
 
 ```mermaid
 flowchart TB
     U[Internet Users]
-    DNS[devops.life4u.me]
+    DNS[Former demo domain: devops.life4u.me]
     ALB[Application Load Balancer<br/>HTTPS :443<br/>HTTP to HTTPS Redirect]
     ACM[AWS Certificate Manager]
     ASG[EC2 Auto Scaling Group]
@@ -27,11 +26,10 @@ flowchart TB
     ACM -. TLS Certificate .-> ALB
     ALB --> EC2
     ASG -. Manages .-> EC2
-    EC2 --> RDS
+    EC2 -. Configured DB access .-> RDS
     EC2 -. Authorized secret access .-> SM
-    EC2 --> S3A
+    EC2 -. Intended app storage .-> S3A
     ALB -. Access Logs .-> S3L
-    ALB --> IGW
     EC2 -. Outbound Internet .-> NAT
     NAT --> IGW
 ```
@@ -48,11 +46,13 @@ flowchart TB
 
 ## Request Flow
 
-1. A user visits `https://devops.life4u.me`.
-2. DNS directs the request to the Application Load Balancer.
-3. The ALB terminates HTTPS using the ACM certificate.
-4. The ALB forwards requests to healthy EC2 targets over HTTP.
-5. Nginx serves the demo application from the private EC2 instances.
+During the assessment, the original request flow was:
+
+1. A user visited the former demo domain (`devops.life4u.me`).
+2. DNS directed the request to the Application Load Balancer.
+3. The ALB terminated HTTPS using the ACM certificate.
+4. The ALB forwarded requests to healthy EC2 targets over HTTP.
+5. Nginx served the demo application from the private EC2 instances.
 
 ## Database and Storage
 
@@ -61,16 +61,19 @@ flowchart TB
 - An EC2 IAM role permits access to the configured database secret.
 - S3 buckets provide application storage and ALB access-log storage.
 
-**Important:** The current demo page is static. The diagram shows configured infrastructure relationships and intended capabilities; it does not mean the demo application currently queries RDS or reads Secrets Manager credentials.
+**Important:** The demo page is static. The diagram shows configured infrastructure relationships and intended capabilities; it does not mean the demo application queried RDS or read Secrets Manager credentials during the deployment.
 
 ## CI Workflow
 
 GitHub Actions performs Terraform formatting checks, initialization, and validation. Infrastructure provisioning is performed separately; the current workflow does not automatically run `terraform apply`.
 
-## Verification
+## Historical deployment verification (October 2026)
 
-- HTTPS website accessible.
-- HTTP redirects to HTTPS.
-- ALB target group reports one healthy target.
-- RDS is not publicly accessible.
-- Terraform state tracks the main infrastructure resources.
+- HTTPS website was accessible.
+- HTTP redirected to HTTPS.
+- ALB target group reported one healthy target.
+- RDS was not publicly accessible.
+- Terraform tracked the infrastructure resources during deployment.
+- [Terraform CI completed successfully on 24 Oct 2026](https://github.com/hetshah-188/aws-terraform-devops-assessment/actions/runs/40088053733).
+
+These results describe the assessment deployment, not current live resource status.
