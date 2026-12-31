@@ -1,105 +1,126 @@
 # AWS DevOps Infrastructure Assessment
 
-## Project Overview
+**Infrastructure as Code | AWS Networking & Security | Terraform CI**
 
-This project demonstrates AWS infrastructure provisioning using Terraform, with GitHub Actions for continuous integration and validation. The application is hosted on private EC2 instances behind an internet-facing Application Load Balancer with HTTPS enabled.
+[![Terraform CI](https://github.com/hetshah-188/aws-terraform-devops-assessment/actions/workflows/terraform.yml/badge.svg)](https://github.com/hetshah-188/aws-terraform-devops-assessment/actions/workflows/terraform.yml)
 
-**Live Application:** https://devops.life4u.me  
-**AWS Region:** Asia Pacific (Mumbai) — `ap-south-1`
+An end-to-end cloud infrastructure assessment that I deployed in AWS Mumbai (`ap-south-1`) using Terraform. It demonstrates secure network design, automated infrastructure provisioning, EC2 Auto Scaling, HTTPS load balancing, and continuous integration with GitHub Actions.
 
-## Technology Stack
+> **Demo status:** The AWS demo was taken offline after assessment to avoid recurring hosting charges. The architecture, configuration and historical verification results remain available below. No running AWS environment is required to review this project.
 
-- **Cloud:** AWS
-- **Infrastructure as Code:** Terraform
-- **CI:** GitHub Actions
-- **Networking:** VPC, public and private subnets, Internet Gateway, NAT Gateway, route tables
-- **Compute:** EC2 Launch Template and Auto Scaling Group
-- **Load Balancing:** Application Load Balancer
-- **TLS:** AWS Certificate Manager (ACM)
-- **Database:** Amazon RDS for MySQL
-- **Secrets:** AWS Secrets Manager
-- **Storage and Logs:** Amazon S3
-- **Web Server:** Nginx
+**Review the project:** [Architecture details](docs/architecture.md) · [Successful Terraform CI run (24 Oct 2026)](https://github.com/hetshah-188/aws-terraform-devops-assessment/actions/runs/40088053733) · [Deployment guide](BEGINNER_GUIDE.md) · [Demo source](app/index.html)
 
 ## Architecture
 
-1. Users access the application through the public Application Load Balancer.
-2. HTTP traffic is redirected to HTTPS using an ACM certificate.
-3. The ALB forwards HTTP traffic to Nginx on EC2 instances in private application subnets.
-4. An Auto Scaling Group manages the EC2 instances and uses load balancer health checks.
-5. RDS MySQL is deployed in private database subnets and is not publicly accessible.
-6. Database credentials are stored in AWS Secrets Manager.
-7. S3 provides application storage and a destination for ALB access logs.
-8. Terraform defines the infrastructure, while GitHub Actions checks formatting and validates the Terraform configuration.
-
-## Security Features
-
-- Separate public, application-private, and database-private subnets.
-- Security groups restrict application traffic to the ALB and database traffic to the application security group.
-- HTTPS termination at the ALB.
-- Private RDS deployment with storage encryption enabled.
-- S3 public access blocks and server-side encryption.
-- An EC2 IAM role with scoped permission to retrieve the database secret.
-
-## Repository Structure
-
-```text
-aws-terraform-devops-assessment/
-├── .github/
-│   └── workflows/
-│       └── terraform.yml
-├── app/
-│   └── index.html
-├── docs/
-│   └── architecture.md
-├── terraform/
-│   ├── provider.tf
-│   ├── main.tf
-│   ├── nat.tf
-│   ├── security_groups.tf
-│   ├── compute.tf
-│   ├── alb.tf
-│   ├── acm.tf
-│   ├── database.tf
-│   ├── iam.tf
-│   └── s3.tf
-├── .gitignore
-└── README.md
+```mermaid
+flowchart TB
+    User["Internet users"] --> DNS["Domain / DNS"]
+    DNS --> ALB
+    ACM["AWS Certificate Manager"] -. "TLS certificate" .-> ALB
+    subgraph VPC["AWS Mumbai VPC • 2 availability zones"]
+      subgraph PUBLIC["Public subnets"]
+        ALB["Application Load Balancer • 80 → 443"]
+        NAT["NAT Gateway"]
+        IGW["Internet Gateway"]
+      end
+      subgraph APP["Private application subnets"]
+        ASG["EC2 Auto Scaling Group"]
+        EC2["EC2 • Amazon Linux 2023 / Nginx"]
+        ASG -. "Manages" .-> EC2
+      end
+      subgraph DB["Private database subnets"]
+        RDS[("Amazon RDS MySQL")]
+      end
+      ALB -->|"HTTP / health checks"| EC2
+      EC2 -. "Outbound traffic" .-> NAT
+      NAT --> IGW
+      EC2 -. "Configured DB access" .-> RDS
+    end
+    EC2 -. "Scoped IAM access" .-> SM["Secrets Manager"]
+    ALB -. "Access logs" .-> S3["Private S3 buckets"]
 ```
 
-## CI Workflow
+The static Nginx demo was served from private EC2 instances through the public load balancer. RDS, Secrets Manager and S3 were provisioned as supporting infrastructure; the static page did not query RDS or retrieve secrets.
 
-The GitHub Actions workflow runs on relevant pushes and pull requests to the main branch, and can also be triggered manually.
+## What I implemented
 
-It performs:
-- Terraform formatting checks.
-- Terraform initialization without configuring a remote backend.
-- Terraform configuration validation.
+| Area | Implementation |
+| --- | --- |
+| Infrastructure as Code | Terraform configuration for AWS resources and dependencies |
+| Networking | VPC, public and private subnets across two availability zones, route tables, Internet Gateway and NAT Gateway |
+| Compute | EC2 launch template, Nginx bootstrapping via user data, Auto Scaling Group (1 desired, up to 2) |
+| Traffic & TLS | Application Load Balancer, target groups, health checks, HTTP-to-HTTPS redirect and ACM certificate |
+| Data & security | Private RDS MySQL, AWS Secrets Manager, IAM instance role, restrictive security groups |
+| Storage & logging | Private S3 buckets for application storage and ALB access logs |
+| CI | GitHub Actions checks Terraform formatting, initialization and validation |
 
-**Note:** This workflow validates Terraform; it does not automatically apply or deploy infrastructure. Infrastructure provisioning is performed separately using Terraform.
+## Deployment evidence
 
-## Deployment Verification
+The following checks were completed during the October 2026 AWS deployment. These are historical results, not current live service status.
 
-The following checks were completed in AWS:
+| Verification | Result during deployment |
+| --- | --- |
+| HTTPS application URL | Accessible |
+| HTTP-to-HTTPS redirect | Working |
+| ALB target health | One healthy target |
+| Auto Scaling Group | Desired capacity reached |
+| RDS MySQL | Available and private |
+| S3 | Application and log buckets created |
+| GitHub Actions Terraform CI | [Passed (24 Oct 2026)](https://github.com/hetshah-188/aws-terraform-devops-assessment/actions/runs/40088053733) |
 
-- Application URL loads over HTTPS.
-- HTTP redirects to HTTPS.
-- ALB target group reports one healthy target.
-- Auto Scaling Group is at its desired capacity.
-- RDS MySQL is available and not publicly accessible.
-- S3 storage and ALB log buckets exist.
-- GitHub Actions CI checks completed successfully.
+## CI workflow
 
-## Limitations and Future Improvements
+The [GitHub Actions workflow](.github/workflows/terraform.yml) runs on relevant pushes and pull requests and can also be triggered manually.
 
-- Connect the demo application to RDS if database functionality is required.
-- Implement an automated deployment workflow with securely configured AWS authentication, such as GitHub Actions OIDC.
-- Consider a remote Terraform backend with state locking and encryption.
-- Consider multi-AZ NAT Gateway deployment for improved availability.
-- Add application monitoring, alerting, and automated tests.
+1. Check Terraform formatting.
+2. Initialize providers without a remote backend.
+3. Validate Terraform configuration.
 
-## Cost and Cleanup
+This is automated **CI validation**, not automated deployment. I performed infrastructure provisioning separately using Terraform. The public CI run verifies those three configuration checks.
 
-AWS resources such as NAT Gateways, load balancers, RDS instances, and public IPv4 addresses may incur charges.
+## Security and cost awareness
 
-After assessment and evidence collection, review the Terraform state and remove resources that are no longer required. Never commit Terraform state files, database passwords, AWS credentials, or other secrets to Git.
+- Private application and database tiers; security groups limit traffic between tiers.
+- TLS terminates at the ALB using AWS Certificate Manager.
+- Encrypted private RDS storage and S3 public-access blocks.
+- An IAM role scoped to the configured database secret.
+- Single NAT Gateway and a single desired EC2 instance to limit demo costs.
+- After verification, the hosted demo was taken offline to avoid recurring charges. Always confirm resource cleanup in AWS Billing after a deployment; never commit credentials, Terraform state, or saved plan files.
+
+## Repository structure
+
+```text
+.github/workflows/terraform.yml     # Terraform CI
+app/index.html                      # Static Nginx demo
+docs/architecture.md                # Architecture and request flow
+terraform/                          # AWS infrastructure configuration
+BEGINNER_GUIDE.md                    # Setup, deployment and cleanup guide
+README.md
+```
+
+## Review locally (no AWS hosting needed)
+
+Open [app/index.html](app/index.html) in a browser to view the static demo source locally, or review the architecture and the successful CI run above. The local HTML preview is not a live AWS deployment.
+
+With Terraform installed, you can also check the configuration without provisioning cloud resources:
+
+```bash
+cd terraform
+terraform fmt -check -recursive
+terraform init -backend=false
+terraform validate
+```
+
+See the [deployment guide](BEGINNER_GUIDE.md) for full provisioning steps. Running `terraform apply` may create billable AWS resources.
+
+## Future improvements
+
+- Authenticate a future deployment pipeline using GitHub Actions OIDC.
+- Use a remote encrypted Terraform state backend with locking.
+- Add multi-AZ NAT Gateways where the availability requirements justify the cost.
+- Add monitoring, alerting and automated application tests.
+- Integrate the demo application with RDS if database functionality is required.
+
+---
+
+**Het Shah** · AWS Certified Cloud Practitioner · [GitHub](https://github.com/hetshah-188) · [LinkedIn](https://www.linkedin.com/in/hetshah188)
